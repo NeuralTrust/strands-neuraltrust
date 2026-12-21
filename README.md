@@ -130,9 +130,8 @@ OTEL_SEMCONV_STABILITY_OPT_IN='gen_ai_unredacted_attributes=' uv run --locked py
 ```
 
 Contributions follow the [NeuralTrust contribution guidelines](https://github.com/NeuralTrust/.github/blob/main/CONTRIBUTING.md).
-CI and release automation use [NeuralTrust's shared workflows](https://github.com/NeuralTrust/workflows).
-Stable releases are published to [PyPI](https://pypi.org/project/strands-neuraltrust/);
-development publishing uses the internal registry when enabled.
+CI and release automation use [NeuralTrust's shared workflows](https://github.com/NeuralTrust/workflows-oss).
+Stable releases are published to [PyPI](https://pypi.org/project/strands-neuraltrust/).
 
 ## License
 

@@ -23,7 +23,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: NeuralTrust/workflows/.github/workflows/tests.yml@9126164828e7cb2f6da91d8f87f54b663d323324
+    uses: NeuralTrust/workflows-oss/.github/workflows/tests.yml@v1.0.0
     with:
       language: python
       language_version: "3.12"
@@ -43,7 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         language_version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
-    uses: NeuralTrust/workflows/.github/workflows/tests.yml@9126164828e7cb2f6da91d8f87f54b663d323324
+    uses: NeuralTrust/workflows-oss/.github/workflows/tests.yml@v1.0.0
     with:
       language: python
       language_version: ${{ matrix.language_version }}
@@ -58,7 +58,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: NeuralTrust/workflows/.github/workflows/tests.yml@9126164828e7cb2f6da91d8f87f54b663d323324
+    uses: NeuralTrust/workflows-oss/.github/workflows/tests.yml@v1.0.0
     with:
       language: python
       language_version: "3.12"
@@ -83,7 +83,7 @@ jobs:
             requirement: strands-agents==1.54.0
           - name: latest
             requirement: strands-agents>=1.54.0,<2.0.0
-    uses: NeuralTrust/workflows/.github/workflows/tests.yml@9126164828e7cb2f6da91d8f87f54b663d323324
+    uses: NeuralTrust/workflows-oss/.github/workflows/tests.yml@v1.0.0
     with:
       language: python
       language_version: ${{ matrix.language_version }}
@@ -115,7 +115,7 @@ jobs:
 
   security:
     if: github.event.action != 'edited'
-    uses: NeuralTrust/workflows/.github/workflows/sast.yml@9126164828e7cb2f6da91d8f87f54b663d323324
+    uses: NeuralTrust/workflows-oss/.github/workflows/sast.yml@v1.0.0
     with:
       bandit_enabled: true
       bandit_path: src/strands_neuraltrust
