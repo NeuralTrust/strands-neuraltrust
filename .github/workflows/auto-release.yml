@@ -18,7 +18,7 @@ permissions:
 jobs:
   release:
     if: vars.RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main'
-    uses: NeuralTrust/workflows/.github/workflows/ai-release-bump.yml@9126164828e7cb2f6da91d8f87f54b663d323324
+    uses: NeuralTrust/workflows-oss/.github/workflows/ai-release-bump.yml@v1.0.0
     with:
       initial_version: v0.1.0
       update_changelog: false
