@@ -481,3 +481,44 @@ def test_poisoned_tool_description_is_inspected_before_provider_use() -> None:
         agent("run")
     assert_failure(error, TrustGuardBlocked)
     assert model.index == 0 and effects == []
+
+
+def test_every_assessment_names_strands_and_the_model() -> None:
+    client = FakeClient()
+    agent = agent_for(
+        FakeModel([tool_response(tool_input={"value": "argument"}), text_response("done")]),
+        TrustGuardIntervention(client),
+        tools=[make_echo([])],
+    )
+    agent("user-input")
+    assert client.calls
+    for call in client.calls:
+        assert call["attributes"] == {
+            "source": {"application": "strands"},
+            "model": {"name": "synthetic-local"},
+        }
+
+
+@pytest.mark.parametrize("config", [None, {}, {"model_id": ""}, {"model_id": 7}, {"model_id": "x" * 1025}])
+def test_a_model_without_a_usable_name_is_left_out(config: Any) -> None:
+    client = FakeClient()
+    model = FakeModel([text_response("done")])
+    model.get_config = lambda: config  # type: ignore[method-assign]
+    agent = Agent(
+        model=model,
+        interventions=[TrustGuardIntervention(client)],
+        callback_handler=None,
+        retry_strategy=None,
+    )
+    agent("user-input")
+    assert client.calls
+    assert all(call["attributes"] == {"source": {"application": "strands"}} for call in client.calls)
+
+
+def test_standalone_assessment_names_strands() -> None:
+    client = FakeClient()
+    guard = TrustGuardIntervention(client)
+    payload = {"messages": [{"role": "user", "content": [{"type": "text", "text": "hello"}]}]}
+    asyncio.run(guard.assess(payload, "input", "standalone"))
+    assert client.calls
+    assert all(call["attributes"] == {"source": {"application": "strands"}} for call in client.calls)

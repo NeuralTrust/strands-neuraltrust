@@ -43,6 +43,8 @@ from .exceptions import (
     TrustGuardUnavailable,
 )
 
+SOURCE_APPLICATION = "strands"
+
 
 class EvaluationClient(Protocol):
     """Client boundary for synthetic testing and explicitly configured deployments."""
@@ -73,6 +75,24 @@ class _AgentState:
     decisions: list[DecisionRecord] = field(default_factory=list)
     cleanup_registered: bool = False
     preflight_pending: bool = False
+
+
+def _model_name(agent: Agent) -> str | None:
+    """The provider's own model identifier, when its configuration carries one."""
+    try:
+        config = agent.model.get_config()
+    except Exception:
+        return None
+    name = config.get("model_id") if isinstance(config, dict) else None
+    return name if type(name) is str and 0 < len(name) <= 1024 else None
+
+
+def _attributes(model: str | None) -> dict[str, Any]:
+    """Name the sender and the model, so evaluations can be told apart in TrustGuard."""
+    attributes: dict[str, Any] = {"source": {"application": SOURCE_APPLICATION}}
+    if model is not None:
+        attributes["model"] = {"name": model}
+    return attributes
 
 
 def protection_error(error: BaseException) -> TrustGuardError | None:
@@ -145,12 +165,16 @@ class TrustGuardIntervention(InterventionHandler):
         with self._lock:
             return tuple(self._states.get(agent, _AgentState()).decisions)
 
-    async def _call(self, payload: dict[str, Any], direction: Direction) -> Verdict:
+    async def _call(self, payload: dict[str, Any], direction: Direction, model: str | None) -> Verdict:
         """One real assessment, with sanitized failures and terminal enforcement."""
         error: TrustGuardError | None = None
         try:
             verdict = await self._client.aevaluate(
-                payload, direction, session_id=self._session_id, consumer_id=self._consumer_id
+                payload,
+                direction,
+                session_id=self._session_id,
+                consumer_id=self._consumer_id,
+                attributes=_attributes(model),
             )
         except Exception as exc:
             known = protection_error(exc)
@@ -182,12 +206,13 @@ class TrustGuardIntervention(InterventionHandler):
         direction: Direction,
         charge: Callable[[], None],
         check: Callable[[], None],
+        model: str | None = None,
     ) -> Verdict:
         # The evaluator sees opaque wire aliases in structural correlation-ID
         # fields. Content and tool declarations retain their original values.
         binding = bind_tool_identities(payload)
         charge()
-        canonical = await self._call(binding.payload, direction)
+        canonical = await self._call(binding.payload, direction, model)
         check()
         current = payload
         if canonical.status == "transform":
@@ -199,7 +224,7 @@ class TrustGuardIntervention(InterventionHandler):
             return canonical
         projection = project_payload(current, direction)
         charge()
-        projected = await self._call(projection, direction)
+        projected = await self._call(projection, direction, model)
         check()
         if projected.status == "transform":
             current = apply_projection_transform(current, projection, projected.transformed_payload)
@@ -248,7 +273,7 @@ class TrustGuardIntervention(InterventionHandler):
                 state.evaluations += 1
 
         try:
-            verdict = await self._assess(payload, direction, charge, check)
+            verdict = await self._assess(payload, direction, charge, check, _model_name(agent))
         except asyncio.CancelledError:
             self._fail(agent, TrustGuardStateError())
             raise
