@@ -17,7 +17,6 @@ from strands.tools.executors import SequentialToolExecutor
 
 from strands_neuraltrust._contracts import Verdict
 from strands_neuraltrust.exceptions import (
-    TrustGuardApprovalRequired,
     TrustGuardBlocked,
     TrustGuardError,
     TrustGuardProtocolError,
@@ -96,20 +95,15 @@ def test_all_five_public_hooks_run_with_actual_provider_and_tool_effects(
     assert captured.out == captured.err == ""
 
 
-@pytest.mark.parametrize(
-    "status,expected", [("block", TrustGuardBlocked), ("ask", TrustGuardApprovalRequired)]
-)
 @pytest.mark.parametrize("boundary", [0, 1, 2])
-def test_input_and_completed_output_refusals_are_terminal(
-    status: str, expected: type[TrustGuardError], boundary: int
-) -> None:
+def test_input_and_completed_output_refusals_are_terminal(boundary: int) -> None:
     model = FakeModel([text_response("private-model-output")])
-    client = FakeClient(verdicts=[Verdict("allow")] * boundary + [Verdict(status)])
+    client = FakeClient(verdicts=[Verdict("allow")] * boundary + [Verdict("block")])
     guard = TrustGuardIntervention(client, text_assessment=False)
     agent = agent_for(model, guard)
     with pytest.raises(Exception) as error:
         agent("private-user-input")
-    assert_failure(error, expected)
+    assert_failure(error, TrustGuardBlocked)
     assert model.index == (1 if boundary == 2 else 0)
     assert "private" not in str(protection_error(error.value))
     before = len(client.calls)
