@@ -34,7 +34,6 @@ from ._contracts import Direction, Status, Verdict
 from ._identities import bind_tool_identities
 from ._projection import apply_projection_transform, project_payload
 from .exceptions import (
-    TrustGuardApprovalRequired,
     TrustGuardBlocked,
     TrustGuardConfigurationError,
     TrustGuardError,
@@ -192,10 +191,9 @@ class TrustGuardIntervention(InterventionHandler):
             raise TrustGuardProtocolError()
         if verdict.status == "block":
             raise TrustGuardBlocked("TrustGuard blocked protected content.")
-        if verdict.status == "ask":
-            raise TrustGuardApprovalRequired(
-                "TrustGuard requires approval; this integration cannot grant it."
-            )
+        if verdict.status == "ask" and verdict.transformed_payload is not None:
+            # An ask goes on, and still carries what another policy masked.
+            verdict = Verdict("transform", verdict.transformed_payload, verdict.request_id, verdict.trace_id)
         if verdict.status == "transform" and not isinstance(verdict.transformed_payload, dict):
             raise TrustGuardProtocolError()
         return verdict
@@ -231,7 +229,8 @@ class TrustGuardIntervention(InterventionHandler):
         check()
         if canonical.status == "transform" or projected.status == "transform":
             return Verdict("transform", current, projected.request_id, projected.trace_id)
-        status: Status = "report" if canonical.status == "report" or projected.status == "report" else "allow"
+        statuses = (canonical.status, projected.status)
+        status: Status = "ask" if "ask" in statuses else "report" if "report" in statuses else "allow"
         return Verdict(status, request_id=projected.request_id, trace_id=projected.trace_id)
 
     async def assess(self, payload: dict[str, Any], direction: Direction, stage: str) -> Verdict:

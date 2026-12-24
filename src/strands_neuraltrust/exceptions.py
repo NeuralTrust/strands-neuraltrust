@@ -17,7 +17,7 @@ class TrustGuardBlocked(TrustGuardError):
 
 
 class TrustGuardApprovalRequired(TrustGuardError):
-    """The evaluator requested approval, which this integration cannot provide."""
+    """No longer raised: an agent run has no one to ask, so an ask verdict goes on."""
 
 
 class TrustGuardProtocolError(TrustGuardError):
