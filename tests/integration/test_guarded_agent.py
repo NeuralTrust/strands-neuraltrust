@@ -17,7 +17,6 @@ from strands import tool
 from strands_neuraltrust import (
     DecisionRecord,
     GuardedAgent,
-    TrustGuardApprovalRequired,
     TrustGuardBlocked,
     TrustGuardConfigurationError,
     TrustGuardProtocolError,
@@ -49,14 +48,13 @@ def test_complete_text_and_no_default_print(capsys: Any) -> None:
     assert not hasattr(agent, "structured_output")
 
 
-@pytest.mark.parametrize("status,error", [("block", TrustGuardBlocked), ("ask", TrustGuardApprovalRequired)])
 @pytest.mark.parametrize("at", [0, 1, 2, 3])
-def test_every_boundary_terminal_and_silent(status: Any, error: Any, at: int, capsys: Any) -> None:
+def test_every_boundary_terminal_and_silent(at: int, capsys: Any) -> None:
     secret = "unassessed-marker-93211"
-    client = FakeClient(verdicts=[Verdict("allow")] * at + [Verdict(status)])
+    client = FakeClient(verdicts=[Verdict("allow")] * at + [Verdict("block")])
     model = FakeModel([text_response(secret)])
     agent = GuardedAgent(model=model, client=client, text_assessment=False)
-    with pytest.raises(error) as caught:
+    with pytest.raises(TrustGuardBlocked) as caught:
         agent.invoke("input")
     assert len(model.requests) == (1 if at == 3 else 0)
     assert secret not in str(caught.value)
@@ -66,13 +64,25 @@ def test_every_boundary_terminal_and_silent(status: Any, error: Any, at: int, ca
         agent.invoke("retry")
 
 
+@pytest.mark.parametrize("text_assessment", [False, True])
 @pytest.mark.parametrize("at", [0, 1, 2, 3])
-def test_text_transform_used_at_every_boundary(at: int) -> None:
+def test_ask_goes_on_and_is_recorded_at_every_boundary(at: int, text_assessment: bool) -> None:
+    index = at * 2 if text_assessment else at
+    client = FakeClient(lambda payload, direction, call: Verdict("ask" if call == index else "allow"))
+    model = FakeModel([text_response("answer")])
+    result = GuardedAgent(model=model, client=client, text_assessment=text_assessment).invoke("question")
+    assert result.text == "answer"
+    assert [decision.status for decision in result.decisions].index("ask") == at
+
+
+@pytest.mark.parametrize("status", ["transform", "ask"])
+@pytest.mark.parametrize("at", [0, 1, 2, 3])
+def test_text_transform_used_at_every_boundary(at: int, status: Any) -> None:
     def policy(payload: Any, direction: str, index: int) -> Verdict:
         if index == at:
             changed = copy.deepcopy(payload)
             changed["messages"][0]["content"][0]["text"] = "transformed"
-            return Verdict("transform", changed)
+            return Verdict(status, changed)
         return Verdict("allow")
 
     model = FakeModel([text_response("answer")])

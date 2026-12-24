@@ -79,7 +79,7 @@ a new agent after any failed or cancelled invocation.
 | `report` | Continue and record the decision. |
 | `transform` | Apply a validated replacement to supported text or JSON. |
 | `block` | Stop with `TrustGuardBlocked`. |
-| `ask` | Stop with `TrustGuardApprovalRequired`; interactive resume is unsupported. |
+| `ask` | Continue, apply a replacement if the verdict carries one, and record the decision. An agent run has no one to ask: use `block` in the policy to stop it. |
 | Evaluation failure or invalid response | Stop with a typed `TrustGuardError`. |
 
 `GuardedResult.text` contains the accepted final text. `GuardedResult.decisions`

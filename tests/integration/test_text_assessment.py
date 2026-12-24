@@ -14,7 +14,6 @@ from strands.tools.executors import SequentialToolExecutor
 from strands_neuraltrust import GuardedAgent, TrustGuardIntervention, Verdict
 from strands_neuraltrust._content import model_payload
 from strands_neuraltrust.exceptions import (
-    TrustGuardApprovalRequired,
     TrustGuardBlocked,
     TrustGuardConfigurationError,
     TrustGuardProtocolError,
@@ -138,13 +137,10 @@ def test_facade_success_resets_shared_budget_without_duplicate_preflight_record(
     assert len(client.calls) == 16
 
 
-@pytest.mark.parametrize("status,error", [("block", TrustGuardBlocked), ("ask", TrustGuardApprovalRequired)])
 @pytest.mark.parametrize("boundary", range(5))
-def test_projected_denial_is_terminal_at_all_five_native_boundaries(
-    status: str, error: type[Exception], boundary: int
-) -> None:
+def test_projected_denial_is_terminal_at_all_five_native_boundaries(boundary: int) -> None:
     effects: list[str] = []
-    client = FakeClient(verdicts=[Verdict("allow")] * (boundary * 2 + 1) + [Verdict(status)])
+    client = FakeClient(verdicts=[Verdict("allow")] * (boundary * 2 + 1) + [Verdict("block")])
     model = FakeModel([tool_response(tool_input={"value": "argument"}), text_response("never")])
     guard = TrustGuardIntervention(client)
     agent = Agent(
@@ -156,7 +152,7 @@ def test_projected_denial_is_terminal_at_all_five_native_boundaries(
     )
     with pytest.raises(Exception) as caught:
         agent("question")
-    assert isinstance(protection_error(caught.value), error)
+    assert isinstance(protection_error(caught.value), TrustGuardBlocked)
     assert len(client.calls) == boundary * 2 + 2
     assert model.index == (0 if boundary < 2 else 1)
     assert effects == (["argument"] if boundary == 4 else [])
@@ -166,12 +162,11 @@ def test_projected_denial_is_terminal_at_all_five_native_boundaries(
     assert len(client.calls) == boundary * 2 + 2
 
 
-@pytest.mark.parametrize("status,error", [("block", TrustGuardBlocked), ("ask", TrustGuardApprovalRequired)])
-def test_projected_preflight_denial_never_enters_sdk(status: str, error: type[Exception]) -> None:
-    client = FakeClient(verdicts=[Verdict("allow"), Verdict(status)])
+def test_projected_preflight_denial_never_enters_sdk() -> None:
+    client = FakeClient(verdicts=[Verdict("allow"), Verdict("block")])
     model = FakeModel([])
     agent = GuardedAgent(model=model, client=client)
-    with pytest.raises(error) as caught:
+    with pytest.raises(TrustGuardBlocked) as caught:
         agent("private-canary")
     assert model.index == 0 and agent._agent.messages == []
     assert caught.value.__context__ is None and caught.value.__cause__ is None

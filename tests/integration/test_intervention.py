@@ -17,7 +17,6 @@ from strands.tools.executors import SequentialToolExecutor
 
 from strands_neuraltrust._contracts import Verdict
 from strands_neuraltrust.exceptions import (
-    TrustGuardApprovalRequired,
     TrustGuardBlocked,
     TrustGuardError,
     TrustGuardProtocolError,
@@ -96,20 +95,15 @@ def test_all_five_public_hooks_run_with_actual_provider_and_tool_effects(
     assert captured.out == captured.err == ""
 
 
-@pytest.mark.parametrize(
-    "status,expected", [("block", TrustGuardBlocked), ("ask", TrustGuardApprovalRequired)]
-)
 @pytest.mark.parametrize("boundary", [0, 1, 2])
-def test_input_and_completed_output_refusals_are_terminal(
-    status: str, expected: type[TrustGuardError], boundary: int
-) -> None:
+def test_input_and_completed_output_refusals_are_terminal(boundary: int) -> None:
     model = FakeModel([text_response("private-model-output")])
-    client = FakeClient(verdicts=[Verdict("allow")] * boundary + [Verdict(status)])
+    client = FakeClient(verdicts=[Verdict("allow")] * boundary + [Verdict("block")])
     guard = TrustGuardIntervention(client, text_assessment=False)
     agent = agent_for(model, guard)
     with pytest.raises(Exception) as error:
         agent("private-user-input")
-    assert_failure(error, expected)
+    assert_failure(error, TrustGuardBlocked)
     assert model.index == (1 if boundary == 2 else 0)
     assert "private" not in str(protection_error(error.value))
     before = len(client.calls)
@@ -481,3 +475,44 @@ def test_poisoned_tool_description_is_inspected_before_provider_use() -> None:
         agent("run")
     assert_failure(error, TrustGuardBlocked)
     assert model.index == 0 and effects == []
+
+
+def test_every_assessment_names_strands_and_the_model() -> None:
+    client = FakeClient()
+    agent = agent_for(
+        FakeModel([tool_response(tool_input={"value": "argument"}), text_response("done")]),
+        TrustGuardIntervention(client),
+        tools=[make_echo([])],
+    )
+    agent("user-input")
+    assert client.calls
+    for call in client.calls:
+        assert call["attributes"] == {
+            "source": {"application": "strands"},
+            "model": {"name": "synthetic-local"},
+        }
+
+
+@pytest.mark.parametrize("config", [None, {}, {"model_id": ""}, {"model_id": 7}, {"model_id": "x" * 1025}])
+def test_a_model_without_a_usable_name_is_left_out(config: Any) -> None:
+    client = FakeClient()
+    model = FakeModel([text_response("done")])
+    model.get_config = lambda: config  # type: ignore[method-assign]
+    agent = Agent(
+        model=model,
+        interventions=[TrustGuardIntervention(client)],
+        callback_handler=None,
+        retry_strategy=None,
+    )
+    agent("user-input")
+    assert client.calls
+    assert all(call["attributes"] == {"source": {"application": "strands"}} for call in client.calls)
+
+
+def test_standalone_assessment_names_strands() -> None:
+    client = FakeClient()
+    guard = TrustGuardIntervention(client)
+    payload = {"messages": [{"role": "user", "content": [{"type": "text", "text": "hello"}]}]}
+    asyncio.run(guard.assess(payload, "input", "standalone"))
+    assert client.calls
+    assert all(call["attributes"] == {"source": {"application": "strands"}} for call in client.calls)
