@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling==1.32.0"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -25,7 +25,7 @@ classifiers = [
 ]
 dependencies = [
   "strands-agents>=1.54.0,<2.0.0",
-  "httpx>=0.28.1,<0.29",
+  "httpx>=0.28.1,<0.30",
   "jsonschema>=4.23,<5",
 ]
 
