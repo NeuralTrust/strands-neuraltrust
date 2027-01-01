@@ -6,6 +6,8 @@ history, model responses, tool arguments, and tool results against your policies
 
 ## Install
 
+Requires Python 3.10 to 3.14 and `strands-agents>=1.54.0,<2.0.0`.
+
 ```bash
 pip install strands-neuraltrust
 ```
@@ -60,9 +62,11 @@ model call. Tool-result checks cannot undo effects a tool has already produced.
 | --- | --- |
 | `TrustGuardConfig.api_key` | Required collector API key. |
 | `TrustGuardConfig.base_url` | Required HTTPS deployment root; the client appends `/v1/evaluate`. |
-| `TrustGuardConfig.timeout` | Evaluation request timeout in seconds. |
+| `TrustGuardConfig.timeout` | Evaluation request timeout in seconds. Default `5.0`. |
 | `GuardedAgent.session_id` | Optional session identifier for evaluation records. |
 | `GuardedAgent.consumer_id` | Optional consumer identifier for evaluation records. |
+| `GuardedAgent.timeout` | Limit for a whole invocation in seconds. Default `60.0`. |
+| `GuardedAgent.max_turns` | Model turns allowed per invocation. Default `8`. |
 
 The example reads environment variables explicitly; `TrustGuardConfig` does not
 discover them automatically. The client context closes owned HTTP clients. For
